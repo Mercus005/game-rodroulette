@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ride or Die Roulette</title>
+<style>
+:root{--bg:#0e0709;--fg:#e6d8b8;--gold:#c9a24b;--red:#8c2433;--felt:#0d3b2e}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--fg);font:15px/1.4 Georgia,serif}
+#app{display:flex;flex-direction:column;height:100%;max-width:900px;margin:0 auto}
+canvas{width:100%;aspect-ratio:16/9;image-rendering:pixelated;background:#000;display:block}
+#lobby{padding:18px;display:flex;flex-direction:column;gap:10px}
+h1{margin:0 0 6px;font-size:28px;font-style:italic;color:var(--gold)}
+input,button{font:inherit;padding:10px;border:2px solid var(--gold);background:#1c1014;color:var(--fg);border-radius:0}
+button{cursor:pointer;background:var(--red)}
+button:disabled{opacity:.4;cursor:default}
+#game{display:flex;flex-direction:column;flex:1;min-height:0}
+#chips{display:flex;gap:6px;flex-wrap:wrap;padding:6px}
+.chip{border:2px solid #4a3a3e;padding:3px 8px}
+.chip.turn{border-color:var(--gold);color:var(--gold)}
+.chip.dead{opacity:.35;text-decoration:line-through}
+.chip.pick{outline:2px dashed var(--red);cursor:pointer}
+#log{flex:1;overflow:auto;padding:6px 10px;border-top:1px solid #3a2a2e;min-height:56px;font:13px/1.5 "Courier New",monospace}
+#peek,#note{padding:2px 10px;min-height:20px;color:var(--gold)}
+#pull{margin:4px 8px}
+#hand{display:flex;gap:6px;padding:8px;overflow-x:auto}
+.card{flex:0 0 84px;height:118px;border:2px solid var(--gold);background:#2a1a1f center/cover;display:flex;align-items:flex-end;justify-content:center;text-align:center;font-size:12px;font-style:italic;cursor:pointer;padding:2px}
+.card span{background:#000b;padding:1px 4px}
+.card.life{cursor:default;border-color:var(--red)}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<div id="app">
+<div id="lobby">
+<h1>Ride or Die Roulette</h1>
+<input id="nm" placeholder="Your name" maxlength="15">
+<button id="host">Host a table</button>
+<input id="code" placeholder="Room code" maxlength="4">
+<button id="join">Join a table</button>
+<div id="lst"></div>
+<button id="start" class="hide" disabled>Deal the cards</button>
+<div id="msg"></div>
+</div>
+<div id="game" class="hide">
+<canvas id="c"></canvas>
+<div id="chips"></div>
+<div id="log"></div>
+<div id="peek"></div>
+<div id="note"></div>
+<button id="pull">Pull the trigger</button>
+<div id="hand"></div>
+</div>
+</div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+const CH=6,MAXB=3,rnd=n=>Math.floor(Math.random()*n);
+const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const NAMES={skip:'Skip',draw2:'Draw Two',shoot2:'Shoot Shoot',inspect:'Inspect',addb:'Add Bullet',respin:'Respin',life:'Life Card',ride:'Let it Ride'};
+const COUNTS={skip:4,draw2:4,shoot2:4,inspect:4,addb:3,respin:3};
+const GUNCARDS=['inspect','addb','respin'];
+const count=g=>g.slots.reduce((a,b)=>a+b,0);
+const target=g=>Math.min(MAXB,1+Math.floor(3*g.dead/g.start));
+const say=(g,t)=>{g.log.push(t);if(g.log.length>40)g.log.shift()};
+const insert=(g,c)=>g.deck.splice(rnd(g.deck.length+1),0,c);
+const empties=g=>g.slots.map((v,i)=>v?-1:i).filter(i=>i>=0);
+
+function draw(g,p){
+ if(!g.deck.length){const keep=[];for(const c of g.discard)(c==='life'?keep:g.deck).push(c);g.discard=keep;shuffle(g.deck)}
+ if(g.deck.length)p.hand.push(g.deck.pop())
+}
+function topUp(g){
+ while(count(g)<target(g)){const e=empties(g);if(!e.length)break;g.slots[e[rnd(e.length)]]=1}
+}
+function newGame(names){
+ const deck=[];
+ for(const k in COUNTS)for(let i=0;i<COUNTS[k];i++)deck.push(k);
+ deck.push('ride');shuffle(deck);
+ const g={players:names.map((n,i)=>({id:i,name:n,alive:true,hand:['life'],peek:null})),deck,discard:[],slots:Array(CH).fill(0),ptr:rnd(CH),turn:0,dead:0,start:names.length,pulls:0,winner:null,log:[]};
+ g.slots[rnd(CH)]=1;
+ g.players.forEach(p=>{for(let i=0;i<3;i++)draw(g,p)});
+ say(g,'The Dealer loads one bullet and spins the cylinder.');
+ say(g,g.players[0].name+' goes first.');
+ return g
+}
+function kill(g,p){
+ p.alive=false;g.dead++;p.peek=null;
+ for(const c of p.hand){if(c==='ride')insert(g,c);else g.discard.push(c)}
+ p.hand=[];
+ const al=g.players.filter(q=>q.alive);
+ if(al.length===1){g.winner=al[0].id;say(g,al[0].name+' is the last one standing.')}
+}
+function fire(g,v){
+ const hit=g.slots[g.ptr];
+ g.slots[g.ptr]=0;g.ptr=(g.ptr+1)%CH;g.pulls++;
+ g.players.forEach(q=>{if(q.peek)q.peek=q.peek.slice(1).concat(0)});
+ if(!hit){say(g,v.name+' pulls the trigger. Click.');return true}
+ const i=v.hand.indexOf('life');
+ let saved=false;
+ if(i>=0){v.hand.splice(i,1);g.discard.push('life');saved=true;say(g,'BANG! '+v.name+' burns a Life Card and survives.')}
+ else{say(g,'BANG! '+v.name+' is dead.');kill(g,v)}
+ topUp(g);
+ return saved
+}
+function advance(g){
+ if(g.winner!==null)return;
+ const n=g.players.length;
+ do g.turn=(g.turn+1)%n;while(!g.players[g.turn].alive);
+ say(g,"It is "+g.players[g.turn].name+"'s turn.")
+}
+function ride(g,p){
+ const lives=p.hand.filter(c=>c==='life');
+ p.hand=p.hand.filter(c=>c!=='life');
+ lives.forEach(c=>insert(g,c));
+ const n=count(g);
+ g.slots.fill(0);
+ shuffle([0,1,2,3,4,5]).slice(0,n).forEach(i=>g.slots[i]=1);
+ g.ptr=rnd(CH);
+ say(g,p.name+' lets it ride. Their Life Cards go back in the deck and the Dealer reshuffles the bullets.');
+ for(let i=0;i<3&&p.alive;i++)fire(g,p);
+ if(p.alive){g.winner=p.id;say(g,p.name+' survives all three and wins the game.')}
+ else insert(g,'ride')
+}
+function act(g,id,a){
+ const p=g.players[id];
+ if(g.winner!==null)return 'The game is over.';
+ if(!p||!p.alive||g.turn!==id)return 'Not your turn.';
+ if(a.t==='pull'){
+  if(fire(g,p))draw(g,p);
+  advance(g);
+  return null
+ }
+ if(a.t!=='play')return 'Unknown action.';
+ const c=p.hand[a.i];
+ if(!c||c==='life')return 'That card cannot be played.';
+ let t=null;
+ if(c==='shoot2'){t=g.players[a.to];if(!t||!t.alive||t===p)return 'Pick another living player.'}
+ p.hand.splice(a.i,1);
+ if(c!=='ride')g.discard.push(c);
+ if(GUNCARDS.includes(c))say(g,p.name+' reaches under the table.');
+ else if(c!=='ride')say(g,p.name+' plays '+NAMES[c]+'.');
+ if(c==='draw2'){draw(g,p);draw(g,p)}
+ else if(c==='skip')advance(g);
+ else if(c==='shoot2'){say(g,p.name+' aims at '+t.name+'.');if(fire(g,t)&&t.alive){draw(g,t);draw(g,t)}advance(g)}
+ else if(c==='inspect')p.peek=[...g.slots.slice(g.ptr),...g.slots.slice(0,g.ptr)];
+ else if(c==='addb'){const e=empties(g);if(count(g)<MAXB&&e.length)g.slots[e[rnd(e.length)]]=1}
+ else if(c==='respin')g.ptr=rnd(CH);
+ else if(c==='ride'){ride(g,p);advance(g)}
+ return null
+}
+function view(g,id){
+ const p=g.players[id];
+ return{me:id,turn:g.turn,winner:g.winner,pulls:g.pulls,players:g.players.map(q=>({name:q.name,alive:q.alive,n:q.hand.length})),hand:p.hand,peek:p.peek,log:g.log}
+}
+
+const $=id=>document.getElementById(id);
+let peer=null,game=null,lobby=[],conns=[],isHost=false,conn=null,V=null,pick=false;
+const nameVal=()=>($('nm').value.trim()||'Player').slice(0,15);
+const msg=t=>{$('msg').textContent=t;$('note').textContent=t};
+const showGame=()=>{$('lobby').classList.add('hide');$('game').classList.remove('hide')};
+const showLobby=n=>{lobby=n;$('lst').textContent='At the table: '+n.join(', ');$('start').disabled=n.length<2};
+const lock=b=>{$('host').disabled=b;$('join').disabled=b};
+
+function sendAll(){
+ conns.forEach((c,i)=>{if(c.open)c.send({t:'view',v:view(game,i+1)})});
+ render(view(game,0))
+}
+function send(a){
+ if(isHost){const e=act(game,0,a);if(e)msg(e);else sendAll()}
+ else conn.send({t:'act',a})
+}
+function lobbySync(){
+ conns.forEach((c,i)=>{c.pid=i+1;if(c.open)c.send({t:'lobby',names:lobby})});
+ showLobby(lobby)
+}
+function hostGame(){
+ lock(true);
+ const code=Array.from({length:4},()=>'ABCDEFGHJKLMNPQRSTUVWXYZ'[rnd(24)]).join('');
+ peer=new Peer('rodr-'+code);
+ peer.on('error',e=>{lock(false);msg(e.type==='unavailable-id'?'That code is taken. Try again.':'Connection error: '+e.type)});
+ peer.on('open',()=>{isHost=true;lobby=[nameVal()];showLobby(lobby);msg('Room code: '+code);$('start').classList.remove('hide')});
+ peer.on('connection',c=>{
+  c.on('data',m=>{
+   if(m.t==='join'&&c.pid===undefined){
+    if(game){c.send({t:'err',e:'That game has already started.'});return}
+    if(lobby.length>=8){c.send({t:'err',e:'The table is full.'});return}
+    conns.push(c);lobby.push(String(m.name).slice(0,15));lobbySync()
+   }else if(m.t==='act'&&game&&c.pid!==undefined){
+    const e=act(game,c.pid,m.a);
+    if(e)c.send({t:'err',e});else sendAll()
+   }
+  });
+  c.on('close',()=>{
+   if(c.pid===undefined)return;
+   const k=conns.indexOf(c);
+   if(!game){conns.splice(k,1);lobby.splice(c.pid,1);lobbySync();return}
+   const p=game.players[c.pid];
+   if(p.alive&&game.winner===null){
+    say(game,p.name+' left the table.');
+    const was=game.turn===c.pid;
+    kill(game,p);
+    if(was)advance(game);
+    sendAll()
+   }
+  })
+ })
+}
+function joinGame(){
+ const code=$('code').value.trim().toUpperCase();
+ if(code.length!==4){msg('Enter the 4-letter room code.');return}
+ lock(true);
+ peer=new Peer();
+ peer.on('error',e=>{lock(false);msg('Connection error: '+e.type)});
+ peer.on('open',()=>{
+  conn=peer.connect('rodr-'+code,{reliable:true});
+  conn.on('open',()=>conn.send({t:'join',name:nameVal()}));
+  conn.on('data',m=>{
+   if(m.t==='lobby')showLobby(m.names);
+   else if(m.t==='view'){showGame();render(m.v)}
+   else if(m.t==='err')msg(m.e)
+  });
+  conn.on('close',()=>{msg('The host closed the table.');setTimeout(()=>location.reload(),1500)})
+ })
+}
+$('host').onclick=hostGame;
+$('join').onclick=joinGame;
+$('start').onclick=()=>{if(lobby.length<2)return;game=newGame(lobby);sendAll()};
+$('pull').onclick=()=>{pick=false;send({t:'pull'})};
+
+function render(v){
+ V=v;showGame();
+ const mine=v.turn===v.me&&v.winner===null;
+ if(!mine)pick=false;
+ $('chips').replaceChildren(...v.players.map((p,i)=>{
+  const d=document.createElement('div');
+  const can=pick&&p.alive&&i!==v.me;
+  d.className='chip'+(i===v.turn&&v.winner===null?' turn':'')+(p.alive?'':' dead')+(can?' pick':'');
+  d.textContent=p.name+' ['+p.n+']';
+  d.onclick=()=>{if(can){const c=pick.i;pick=false;send({t:'play',i:c,to:i})}};
+  return d
+ }));
+ $('hand').replaceChildren(...v.hand.map((c,i)=>{
+  const d=document.createElement('div');
+  d.className='card'+(c==='life'?' life':'');
+  d.style.backgroundImage='url(cards/'+c+'.png)';
+  const s=document.createElement('span');s.textContent=NAMES[c];d.append(s);
+  d.onclick=()=>{
+   if(!mine||c==='life')return;
+   if(c==='shoot2'){pick={i};render(V);$('note').textContent='Pick a target above.';return}
+   pick=false;send({t:'play',i})
+  };
+  return d
+ }));
+ $('log').replaceChildren(...v.log.slice().reverse().map(t=>{const d=document.createElement('div');d.textContent=t;return d}));
+ $('peek').textContent=v.peek?'Last Inspect, next chambers: '+v.peek.map(x=>x?'●':'○').join(' ')+' (may be outdated)':'';
+ $('pull').disabled=!mine;
+ $('pull').textContent=v.winner!==null?v.players[v.winner].name+' wins':'Pull the trigger';
+ seats(v)
+}
+
+const R=new THREE.WebGLRenderer({canvas:$('c'),antialias:false});
+R.setSize(480,270,false);
+const S=new THREE.Scene();
+S.background=new THREE.Color(0x050203);
+S.fog=new THREE.Fog(0x050203,8,22);
+const cam=new THREE.PerspectiveCamera(50,16/9,.1,50);
+cam.position.set(0,7,9);cam.lookAt(0,0,0);
+S.add(new THREE.AmbientLight(0x442230,.8));
+const lamp=new THREE.PointLight(0xffd9a0,1.4,30);
+lamp.position.set(0,6,0);S.add(lamp);
+const mat=c=>new THREE.MeshLambertMaterial({color:c});
+const mk=(g,m)=>new THREE.Mesh(g,m);
+const table=mk(new THREE.CylinderGeometry(5,5,.4,32),mat(0x0d3b2e));S.add(table);
+const rim=mk(new THREE.TorusGeometry(5,.25,8,32),mat(0x5a2a1a));
+rim.rotation.x=Math.PI/2;rim.position.y=.2;S.add(rim);
+const gun=mk(new THREE.CylinderGeometry(.6,.6,.8,6),mat(0x888890));
+gun.position.y=.6;S.add(gun);
+const pin=mk(new THREE.BoxGeometry(.15,.15,1.2),mat(0xc9a24b));
+pin.position.set(0,.6,.9);S.add(pin);
+const GA=new THREE.CylinderGeometry(.5,.7,1.6,8),GD=new THREE.CylinderGeometry(.5,.7,.4,8);
+const MT=mat(0xc9a24b),MA=mat(0x8c2433),MD=mat(0x2a2a2a);
+let seatMeshes=[];
+function seats(v){
+ seatMeshes.forEach(s=>S.remove(s));seatMeshes=[];
+ v.players.forEach((p,i)=>{
+  const a=(i-v.me)/v.players.length*Math.PI*2;
+  const s=mk(p.alive?GA:GD,p.alive?(i===v.turn?MT:MA):MD);
+  s.position.set(-Math.sin(a)*6.4,p.alive?.8:.2,Math.cos(a)*6.4);
+  S.add(s);seatMeshes.push(s)
+ })
+}
+let spin=0;
+function loop(){
+ requestAnimationFrame(loop);
+ const t=(V?V.pulls:0)*Math.PI/3;
+ spin+=(t-spin)*.15;
+ gun.rotation.y=spin;
+ R.render(S,cam)
+}
+loop();
+</script>
+</body>
+</html>
