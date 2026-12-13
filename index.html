@@ -308,10 +308,12 @@ let seen=null,lastShot=null,selected=-1,hovered=-1,handKey='',hand3=[],pileMeshe
 const CARD_W=.42,CARD_H=.59;
 const ASSETS={
  cards:'cards/',
+ overlay:true,
  back:'cards/back.png',
  hands:{url:'assets/hands.glb',pos:[0,-1.5,-2],rot:[0,0,0],scale:1},
  dealer:{url:'assets/dealer.glb',pos:[0,0,-9.2],rot:[0,0,0],scale:1},
- revolver:{url:'assets/revolver.glb',pos:[0,0,0],rot:[0,0,0],scale:1},
+ player:{url:'assets/player.glb',pos:[0,0,0],rot:[0,0,0],scale:1},
+ revolver:{url:'assets/revolver.glb',pos:[0,0,0],rot:[0,0,0],scale:1,spinNode:'',spinAxis:'y'},
  table:{url:'assets/table.glb',pos:[0,0,0],rot:[0,0,0],scale:1},
  sfx:{play:'sfx/play.mp3',click:'sfx/click.mp3',bang:'sfx/bang.mp3',turn:'sfx/turn.mp3'}
 };
@@ -334,6 +336,7 @@ function paint(id){
  const draw=im=>{
   x.fillStyle=id==='back'?'#3a1018':cardColor[id];x.fillRect(0,0,256,358);
   if(im)x.drawImage(im,0,0,256,358);
+  if(im&&ASSETS.overlay===false){t.needsUpdate=true;return}
   x.strokeStyle='#c9a24b';x.lineWidth=8;x.strokeRect(8,8,240,342);x.textAlign='center';
   if(id==='back'){if(!im){x.lineWidth=3;x.strokeRect(28,28,200,302);x.fillStyle='#c9a24b';x.font='italic 64px Georgia';x.fillText('R',128,205)}}
   else{x.fillStyle='#000b';x.fillRect(14,300,228,44);x.fillStyle='#e6d8b8';x.font='italic 26px Georgia';x.fillText(NAMES[id],128,331)}
@@ -388,7 +391,9 @@ const d3=mk(new THREE.CylinderGeometry(.5,.5,.5,8),dk);d3.position.y=3.6;
 dealerPh.add(d1,d2,d3);dealerPh.position.set(0,0,-9.2);S.add(dealerPh);
 slot(ASSETS.hands,cam,()=>{armsGrp.visible=false});
 slot(ASSETS.dealer,S,()=>{dealerPh.visible=false});
-slot(ASSETS.revolver,gun,()=>{gunPh.visible=false});
+let gunSpin=null,playerModel=null;
+slot(ASSETS.revolver,gun,o=>{gunPh.visible=false;S.remove(pin);if(ASSETS.revolver.spinNode)gunSpin=o.getObjectByName(ASSETS.revolver.spinNode)||null});
+slot(ASSETS.player,S,o=>{S.remove(o);playerModel=o});
 slot(ASSETS.table,S,()=>{tablePh.visible=false});
 const GB=new THREE.CylinderGeometry(.55,.75,1.5,8),GHd=new THREE.SphereGeometry(.4,8,6),GR=new THREE.RingGeometry(.9,1.15,24);
 const MT=mat(0xc9a24b),MA=mat(0x8c2433),MD=mat(0x2a2a2a),MSk=mat(0xb08a6c);
@@ -405,7 +410,8 @@ function seats(v){
   const a=(i-v.me)/n*Math.PI*2,sx=-Math.sin(a),sz=Math.cos(a);
   const g=new THREE.Group();g.position.set(sx*6.3,0,sz*6.3);
   const b=mk(GB,p.alive?(i===v.turn?MT:MA):MD);
-  if(p.alive){b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;g.add(b,h)}
+  if(playerModel){const w=new THREE.Group();w.add(playerModel.clone(true));if(!p.alive){w.rotation.z=1.5;w.position.y=.3}g.rotation.y=Math.PI-a;g.add(w)}
+  else if(p.alive){b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;g.add(b,h)}
   else{b.rotation.z=1.5;b.position.y=.3;g.add(b)}
   if(i===v.turn&&p.alive&&v.winner===null){const r=mk(GR,MBk);r.rotation.x=-Math.PI/2;r.position.y=.05;g.add(r)}
   S.add(g);figs.push(g);
@@ -559,7 +565,7 @@ cv.addEventListener('pointerdown',e=>{
 });
 function loop(now){
  requestAnimationFrame(loop);
- spin+=((V?V.pulls:0)*Math.PI/3-spin)*.15;gun.rotation.y=spin;
+ spin+=((V?V.pulls:0)*Math.PI/3-spin)*.15;if(gunSpin)gunSpin.rotation[ASSETS.revolver.spinAxis]=spin;else gun.rotation.y=spin;
  if(ganim){
   const u=(now-ganim.t0)/1500;
   if(u>=1){ganim=null;gun.position.copy(HOME);gun.rotation.x=0;pin.visible=true}
