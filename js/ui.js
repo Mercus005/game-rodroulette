@@ -1,12 +1,17 @@
 // DOM rendering and input. V is the latest view from the engine.
 const $=id=>document.getElementById(id);
 const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!==undefined)e.textContent=text;return e};
-const store={
- get:k=>{try{return localStorage.getItem(k)}catch(e){return null}},
- set:(k,v)=>{try{localStorage.setItem(k,v)}catch(e){}}
-};
+function mkStore(name){
+ const a=()=>{try{return window[name]}catch(e){return null}};
+ return{
+  get:k=>{try{return a().getItem(k)}catch(e){return null}},
+  set:(k,v)=>{try{a().setItem(k,v)}catch(e){}},
+  del:k=>{try{a().removeItem(k)}catch(e){}}
+ }
+}
+const store=mkStore('localStorage'),sess=mkStore('sessionStorage');
 // pick is a pending choice: {k:'shoot'|'steal'|'name'|'trial', ...}
-let V=null,pick=false,seen=null,lastShot=null,shotQ=[],gidSeen=null,wasMine=false,toastUntil=0,lbls=[],prevId=null;
+let V=null,pick=false,seen=null,lastShot=null,shotQ=[],gidSeen=null,wasMine=false,toastUntil=0,lbls=[],labelEls=[],shownN=0,prevId=null;
 let muted=store.get('rodr-muted')==='1';
 
 const sfx=n=>{
@@ -14,7 +19,7 @@ const sfx=n=>{
  if(!u||muted)return;
  const a=new Audio(u);a.volume=.7;a.play().catch(()=>{})
 };
-function toast(t){$('toast').textContent=t;toastUntil=performance.now()+2400}
+function toast(t){$('toast').textContent=t;toastUntil=performance.now()+2600}
 function msg(t){if($('game').classList.contains('hide'))$('msg').textContent=t;else toast(t)}
 const showGame=()=>{$('lobby').classList.add('hide');$('bg').classList.add('hide');$('game').classList.remove('hide')};
 const lock=b=>{$('host').disabled=b;$('join').disabled=b};
@@ -27,7 +32,7 @@ function showLobby(names,you){
   const li=el('li'),tags=el('span','tags');
   if(i===0)tags.append(el('span','tag','host'));
   if(i===you)tags.append(el('span','tag','you'));
-  li.append(el('span','pname',n),el('span','dots'),tags);
+  li.append(el('span','pname',n),tags);
   return li
  }));
  $('hostctl').classList.toggle('hide',!isHost);
@@ -38,16 +43,6 @@ function showLobby(names,you){
  $('msg').textContent=''
 }
 const inviteUrl=()=>location.origin+location.pathname+'?room='+roomCode;
-// Mini cylinder for Last Inspect. The chamber at the top fires next.
-function chamberSvg(peek){
- const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
- s.setAttribute('viewBox','0 0 48 48');s.setAttribute('width','46');s.setAttribute('height','46');
- const add=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
- add('circle',{cx:24,cy:24,r:23,fill:'#3b2c18',stroke:'#8a6a2c','stroke-width':2});
- peek.forEach((x,i)=>{const a=(-90+i*60)*Math.PI/180;add('circle',{cx:24+Math.cos(a)*14,cy:24+Math.sin(a)*14,r:6,fill:x?'#d2a94f':'#0b0605',stroke:'#8a6a2c','stroke-width':1.5})});
- add('path',{d:'M24 1 L20.5 6.5 L27.5 6.5Z',fill:'#d2a94f'});
- return s
-}
 function copyText(text,btn){
  const label=btn.dataset.label||(btn.dataset.label=btn.textContent);
  const done=()=>{btn.textContent='Copied';setTimeout(()=>{btn.textContent=label},1500)};
@@ -76,11 +71,35 @@ function buildRules(){
  b.append(dl)
 }
 
+// Last Inspect widget: a mini cylinder built once. The marker turns to the chamber that fires next.
+const peekUI={holes:[],marker:null,idx:0,ang:0};
+function buildPeek(){
+ const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
+ s.setAttribute('viewBox','0 0 56 56');s.setAttribute('width','48');s.setAttribute('height','48');
+ const add=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);s.append(e);return e};
+ add('circle',{cx:28,cy:28,r:26,fill:'#101014',stroke:'#3a3a44','stroke-width':1.5});
+ for(let i=0;i<6;i++){
+  const a=(-90+i*60)*Math.PI/180;
+  peekUI.holes.push(add('circle',{cx:28+Math.cos(a)*16,cy:28+Math.sin(a)*16,r:6.5,fill:'#0c0c0f',stroke:'#55555f','stroke-width':1.2}))
+ }
+ peekUI.marker=add('path',{d:'M28 2 L24 8.5 L32 8.5Z',fill:'#e0a93e'});
+ $('peek').append(s,el('span',null,'Last Inspect'))
+}
+function updatePeek(p){
+ $('peek').classList.toggle('hide',!p);
+ if(!p)return;
+ p.slots.forEach((x,i)=>peekUI.holes[i].setAttribute('fill',x?'#e0a93e':'#0c0c0f'));
+ peekUI.ang+=((p.ptr-peekUI.idx+6)%6)*60;peekUI.idx=p.ptr;
+ peekUI.marker.style.transform='rotate('+peekUI.ang+'deg)'
+}
+
 function resetScene(v){
  gidSeen=v.gid;
  [PILES.up,PILES.down].forEach(q=>{q.list.forEach(m=>S.remove(m));q.list=[]});
  tweens=[];seen=null;lastShot=null;shotQ=[];ganim=null;handKey='';pick=false;
- gun.position.copy(HOME);gun.rotation.x=0;pin.visible=true
+ gun.position.copy(HOME);gun.rotation.x=0;pin.visible=true;
+ $('labels').replaceChildren();labelEls=[];
+ $('log').replaceChildren();shownN=0
 }
 function render(v){
  if(gidSeen!==v.gid)resetScene(v);
@@ -99,18 +118,24 @@ function render(v){
  syncEvents(v,mine)
 }
 function renderHud(v,mine,over){
- $('turn').textContent=over?'Game over':mine?'Your turn':'Waiting for '+v.players[v.turn].name;
+ const cur=v.players[v.turn];
+ $('turn').textContent=over?'Game over':mine?'Your turn':cur.away?'Waiting for '+cur.name+' to reconnect':'Waiting for '+cur.name;
  $('deck').textContent='Draw pile '+v.deck;
  $('role').textContent=v.mode==='roles'?'You are a '+v.role+(v.mates.length?'. Fellow Fixers: '+v.mates.join(', '):'')+'.':'';
  $('banner').textContent=over?v.winText:(v.players[v.me].alive?'':'You are out. Watch the table.');
- $('peek').replaceChildren(...(v.peek?[chamberSvg(v.peek),el('span',null,'Last Inspect')]:[]));
  $('status').classList.toggle('wait',!mine);
+ updatePeek(v.peek);
  document.title=(mine?'Your turn - ':'')+'Ride or Die Roulette'
 }
+// Append only new lines so scrolling is never reset
 function renderLog(v){
- const box=$('log');
- box.replaceChildren(...v.log.map(t=>el('div',t.startsWith('BANG')?'bang':/^It is /.test(t)?'turn':null,t)));
- box.scrollTop=box.scrollHeight
+ const box=$('log'),add=Math.min(v.logN-shownN,v.log.length);
+ if(add<=0)return;
+ const near=box.scrollHeight-box.scrollTop-box.clientHeight<60;
+ v.log.slice(-add).forEach(t=>box.append(el('div',t.startsWith('BANG')?'bang':/^It is /.test(t)?'turn':null,t)));
+ shownN=v.logN;
+ while(box.children.length>80)box.firstChild.remove();
+ if(near)box.scrollTop=box.scrollHeight
 }
 function promptFor(v,mine,voting){
  const cancel=['Cancel',()=>{pick=false;render(V)}];
@@ -136,19 +161,25 @@ function pickTarget(v,i,voting){
  else if(pick.set.length===3){pick={k:'name',set:pick.set,to:i};render(V)}
  else{const s=pick.set;pick=false;send({t:'steal',idx:s,to:i})}
 }
+// Name tags are reused between renders so they never flash or lose hover
 function renderLabels(v,voting){
- const tgt=pick&&(pick.k==='shoot'||pick.k==='steal');
- $('labels').replaceChildren();lbls=[];
+ const tgt=pick&&(pick.k==='shoot'||pick.k==='steal'),box=$('labels');
+ lbls=[];
+ labelEls.forEach((d,i)=>{if(d&&(i>=v.players.length||i===v.me)){d.remove();labelEls[i]=null}});
  v.players.forEach((p,i)=>{
   if(i===v.me)return;
+  let d=labelEls[i];
+  if(!d){d=el('div','lbl');d.append(el('b'),el('small'));d.style.display='none';box.append(d);labelEls[i]=d}
   const can=p.alive&&(tgt||voting);
-  const d=el('div','lbl'+(p.alive?'':' dead')+(i===v.turn&&v.winner===null?' turn':'')+(can?' pick':''));
-  d.style.setProperty('--r',((i*37)%5-2)*.7+'deg');
   const votes=v.vote?Object.values(v.vote.votes).filter(t=>t===i).length:0;
-  const info=p.alive?p.n+(p.n===1?' card':' cards'):(p.role||'out');
-  d.append(el('b',null,p.name),el('small',null,[info,p.imm?'immune':'',votes?votes+(votes===1?' vote':' votes'):''].filter(Boolean).join(', ')));
-  if(can){d.tabIndex=0;d.onclick=()=>pickTarget(v,i,voting)}
-  $('labels').append(d);
+  const info=p.alive?(p.away?'reconnecting':p.n+(p.n===1?' card':' cards')):(p.role||'out');
+  d.className='lbl'+(p.alive?'':' dead')+(i===v.turn&&v.winner===null?' turn':'')+(can?' pick':'');
+  d.firstChild.textContent=p.name;
+  d.lastChild.textContent=[info,p.imm?'immune':'',votes?votes+(votes===1?' vote':' votes'):''].filter(Boolean).join(', ');
+  d.onclick=can?()=>pickTarget(v,i,voting):null;
+  d.onkeydown=can?e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickTarget(v,i,voting)}}:null;
+  d.tabIndex=can?0:-1;
+  if(can)d.setAttribute('role','button');else d.removeAttribute('role');
   const{x,z}=seatPos(i,v);
   lbls.push({d,v:new THREE.Vector3(x*6.3,p.alive?2.6:1,z*6.3)})
  })
@@ -209,7 +240,7 @@ function showPreview(){
 function uiFrame(now){
  lbls.forEach(l=>{
   const q=l.v.clone().project(cam);
-  // keep off-screen seats reachable by pinning their label to the screen edge
+  // keep off-screen seats reachable by pinning their tag to the screen edge
   const half=l.d.offsetWidth/2+6,ny=Math.max(-.6,Math.min(.9,q.y));
   l.d.style.left=Math.max(half,Math.min(rw-half,(q.x*.5+.5)*rw))+'px';l.d.style.top=(-ny*.5+.5)*rh+'px';l.d.style.display=q.z<1?'block':'none'
  });

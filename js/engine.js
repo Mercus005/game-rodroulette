@@ -20,7 +20,7 @@ const COUNTS={skip:4,draw2:4,shoot2:4,inspect:4,addb:3,respin:3,nudge:3,blank:3,
 const GUNCARDS=['inspect','addb','respin','nudge','blank','rig'];
 const count=g=>g.slots.reduce((a,b)=>a+b,0);
 const target=g=>Math.min(MAXB,1+Math.floor(3*g.dead/g.start));
-const say=(g,t)=>{g.log.push(t);if(g.log.length>40)g.log.shift()};
+const say=(g,t)=>{g.log.push(t);g.logN++;if(g.log.length>40)g.log.shift()};
 const insert=(g,c)=>g.deck.splice(rnd(g.deck.length+1),0,c);
 const empties=g=>g.slots.map((v,i)=>v?-1:i).filter(i=>i>=0);
 const FD=['lays a card face-down by the revolver.','slides a card face-down across the felt.','sets down a hidden card beside the gun.','places a card face-down. Nobody knows what it does.'];
@@ -37,7 +37,7 @@ function newGame(names,mode){
  const deck=[];
  for(const k in COUNTS)for(let i=0;i<COUNTS[k];i++)deck.push(k);
  deck.push('ride');shuffle(deck);
- const g={mode:mode||'ffa',step:0,lastTrial:-99,fresh:true,vote:null,winText:null,players:names.map((n,i)=>({id:i,name:n,alive:true,hand:['life'],peek:null,role:null,immune:-1})),deck,discard:[],slots:Array(CH).fill(0),ptr:rnd(CH),turn:0,dead:0,start:names.length,pulls:0,pk:0,plays:[],shot:null,shots:[],gid:Math.random(),winner:null,log:[]};
+ const g={mode:mode||'ffa',step:0,lastTrial:-99,fresh:true,vote:null,winText:null,players:names.map((n,i)=>({id:i,name:n,alive:true,hand:['life'],peek:null,role:null,immune:-1})),deck,discard:[],slots:Array(CH).fill(0),ptr:rnd(CH),turn:0,dead:0,start:names.length,pulls:0,pk:0,plays:[],shot:null,shots:[],gid:Math.random(),logN:0,winner:null,log:[]};
  g.slots[rnd(CH)]=1;
  if(g.mode==='roles'){const nf=Math.max(1,Math.floor(names.length/4));shuffle(g.players.slice()).slice(0,nf).forEach(q=>{q.role='Fixer';q.hand.push('rig','rig')});g.players.forEach(q=>{if(!q.role)q.role='Gambler'})}
  g.players.forEach(p=>{for(let i=0;i<3;i++)draw(g,p)});
@@ -55,7 +55,7 @@ function kill(g,p){
 function fire(g,v){
  const hit=g.slots[g.ptr];
  g.slots[g.ptr]=0;g.ptr=(g.ptr+1)%CH;g.pulls++;
- g.players.forEach(q=>{if(q.peek)q.peek=q.peek.slice(1).concat(0)});
+ g.players.forEach(q=>{if(q.peek){q.peek.slots[q.peek.ptr]=0;q.peek.ptr=(q.peek.ptr+1)%CH}});
  g.shot={k:g.pulls,who:v.id,hit:!!hit};g.shots.push(g.shot);if(g.shots.length>8)g.shots.shift();
  if(!hit){say(g,v.name+' pulls the trigger. Click.');return true}
  const i=v.hand.indexOf('life');
@@ -153,7 +153,7 @@ function act(g,id,a){
    else say(g,t.name+' has no cards.')
   }else{
    const k=a.name,j=t.hand.indexOf(k);
-   say(g,p.name+' plays three chips and names '+(NAMES[k]||'a card')+' against '+t.name+'.');
+   say(g,p.name+' plays three chips and names '+(Object.prototype.hasOwnProperty.call(NAMES,k)?NAMES[k]:'a card')+' against '+t.name+'.');
    if(k&&j>=0){p.hand.push(t.hand.splice(j,1)[0]);say(g,t.name+' had it. The card is stolen.')}
    else say(g,t.name+' does not have it.')
   }
@@ -178,7 +178,7 @@ function act(g,id,a){
  if(c==='draw2'){draw(g,p);draw(g,p)}
  else if(c==='skip')advance(g);
  else if(c==='shoot2'){say(g,p.name+' aims at '+t.name+'.');if(fire(g,t)&&t.alive){draw(g,t);draw(g,t)}advance(g)}
- else if(c==='inspect')p.peek=[...g.slots.slice(g.ptr),...g.slots.slice(0,g.ptr)];
+ else if(c==='inspect')p.peek={slots:g.slots.slice(),ptr:g.ptr};
  else if(c==='addb'){const e=empties(g);if(count(g)<MAXB&&e.length)g.slots[e[rnd(e.length)]]=1}
  else if(c==='respin')g.ptr=rnd(CH);
  else if(c==='nudge')g.ptr=(g.ptr+1+rnd(2))%CH;
@@ -189,5 +189,5 @@ function act(g,id,a){
 // Per-player snapshot. Other hands and the bullets never leave this function.
 function view(g,id){
  const p=g.players[id];
- return{me:id,turn:g.turn,winner:g.winner,winText:g.winText,mode:g.mode,role:p.role,mates:p.role==='Fixer'?g.players.filter(q=>q.role==='Fixer'&&q!==p).map(q=>q.name):[],vote:g.vote?{by:g.vote.by,votes:g.vote.votes}:null,canTrial:g.mode==='roles'&&g.fresh&&g.turn===id&&p.alive&&!g.vote&&g.winner===null&&g.step-g.lastTrial>=aliveN(g),deck:g.deck.length,pulls:g.pulls,shots:g.shots,gid:g.gid,plays:g.plays,players:g.players.map(q=>({name:q.name,alive:q.alive,n:q.hand.length,role:q.alive?null:q.role,imm:q.immune>g.step})),hand:p.hand,peek:p.peek,log:g.log}
+ return{me:id,turn:g.turn,winner:g.winner,winText:g.winText,mode:g.mode,role:p.role,mates:p.role==='Fixer'?g.players.filter(q=>q.role==='Fixer'&&q!==p).map(q=>q.name):[],vote:g.vote?{by:g.vote.by,votes:g.vote.votes}:null,canTrial:g.mode==='roles'&&g.fresh&&g.turn===id&&p.alive&&!g.vote&&g.winner===null&&g.step-g.lastTrial>=aliveN(g),deck:g.deck.length,pulls:g.pulls,shots:g.shots,gid:g.gid,plays:g.plays,players:g.players.map(q=>({name:q.name,alive:q.alive,n:q.hand.length,role:q.alive?null:q.role,imm:q.immune>g.step,away:!!q.away})),hand:p.hand,peek:p.peek?{slots:p.peek.slots.slice(),ptr:p.peek.ptr}:null,log:g.log,logN:g.logN}
 }

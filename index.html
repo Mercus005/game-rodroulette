@@ -2,11 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c0c0e">
+<meta name="description" content="A card game around one revolver. Play with friends in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%23e0a93e'/%3E%3Ccircle cx='16' cy='7' r='4' fill='%230c0c0e'/%3E%3Ccircle cx='24' cy='12' r='4' fill='%230c0c0e'/%3E%3Ccircle cx='24' cy='20' r='4' fill='%230c0c0e'/%3E%3Ccircle cx='16' cy='25' r='4' fill='%230c0c0e'/%3E%3Ccircle cx='8' cy='20' r='4' fill='%230c0c0e'/%3E%3Ccircle cx='8' cy='12' r='4' fill='%230c0c0e'/%3E%3C/svg%3E">
 <title>Ride or Die Roulette</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Zilla+Slab:wght@400;600&family=Courier+Prime:wght@400;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=IBM+Plex+Mono:wght@400;500&family=Inter:wght@400;500;600&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -27,20 +30,23 @@
  </svg>
 </div>
 <main id="lobby">
- <div class="poster">
+ <div class="card">
   <h1>Ride or Die Roulette</h1>
-  <label>Name<input id="nm" maxlength="15" autocomplete="off"></label>
+  <div class="field"><label for="nm">Name</label><input id="nm" maxlength="15" autocomplete="off"></div>
   <section id="entry">
    <button id="host" class="primary">Host a table</button>
-   <div class="or">or join with a room code</div>
-   <div class="row"><input id="code" maxlength="4" placeholder="ABCD" autocomplete="off"><button id="join">Join</button></div>
+   <div class="or"><span>or join with a code</span></div>
+   <div class="row"><input id="code" maxlength="4" placeholder="ABCD" autocomplete="off" aria-label="Room code"><button id="join">Join</button></div>
   </section>
   <section id="room" class="hide">
-   <div class="roomhead"><div><span class="lab">Room code</span><div id="roomcode" title="Click to copy"></div></div><div class="copybtns"><button id="copycode">Copy code</button><button id="copy">Copy link</button></div></div>
+   <div class="roomhead"><div class="field"><span class="lab">Room code</span><div id="roomcode" title="Click to copy"></div></div><div class="copybtns"><button id="copycode">Copy code</button><button id="copy">Copy link</button></div></div>
    <ul id="roster"></ul>
    <div id="hostctl" class="hide">
-    <label>Mode<select id="mode"><option value="ffa">Free-for-All</option><option value="roles">Hidden Roles</option></select></label>
-    <p id="modeinfo"></p>
+    <div class="field"><span class="lab">Mode</span>
+     <div id="seg" class="seg"><button data-mode="ffa">Free-for-All</button><button data-mode="roles">Hidden Roles</button></div>
+     <select id="mode" class="hide" aria-hidden="true"><option value="ffa"></option><option value="roles"></option></select>
+     <p id="modeinfo"></p>
+    </div>
     <button id="start" class="primary" disabled>Deal the cards</button>
    </div>
    <p id="waiting" class="hide">Waiting for the host to start.</p>
