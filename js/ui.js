@@ -16,28 +16,51 @@ const sfx=n=>{
 };
 function toast(t){$('toast').textContent=t;toastUntil=performance.now()+2400}
 function msg(t){if($('game').classList.contains('hide'))$('msg').textContent=t;else toast(t)}
-const showGame=()=>{$('lobby').classList.add('hide');$('game').classList.remove('hide')};
+const showGame=()=>{$('lobby').classList.add('hide');$('bg').classList.add('hide');$('game').classList.remove('hide')};
 const lock=b=>{$('host').disabled=b;$('join').disabled=b};
 const nameVal=()=>{const n=($('nm').value.trim()||'Player').slice(0,15);store.set('rodr-name',n);return n};
 
 function showLobby(names,you){
  $('entry').classList.add('hide');$('room').classList.remove('hide');
- $('roomcode').textContent=roomCode;
+ $('roomcode').replaceChildren(...[...roomCode].map(c=>el('span',null,c)));
  $('roster').replaceChildren(...names.map((n,i)=>{
-  const li=el('li',null,n);
-  if(i===0)li.append(el('span','tag','host'));
-  if(i===you)li.append(el('span','tag','you'));
+  const li=el('li'),tags=el('span','tags');
+  if(i===0)tags.append(el('span','tag','host'));
+  if(i===you)tags.append(el('span','tag','you'));
+  li.append(el('span','pname',n),el('span','dots'),tags);
   return li
  }));
  $('hostctl').classList.toggle('hide',!isHost);
  $('waiting').classList.toggle('hide',isHost);
  $('start').disabled=names.length<2;
+ $('cyl').style.setProperty('--a',names.length*60+'deg');
+ [...$('cyl').querySelectorAll('.bul')].forEach((b,k)=>b.classList.toggle('on',k<names.length));
  $('msg').textContent=''
 }
-function copyInvite(){
- const url=location.origin+location.pathname+'?room='+roomCode;
- if(navigator.clipboard)navigator.clipboard.writeText(url).then(()=>msg('Invite link copied.'),()=>prompt('Copy this link',url));
- else prompt('Copy this link',url)
+const inviteUrl=()=>location.origin+location.pathname+'?room='+roomCode;
+// Mini cylinder for Last Inspect. The chamber at the top fires next.
+function chamberSvg(peek){
+ const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
+ s.setAttribute('viewBox','0 0 48 48');s.setAttribute('width','46');s.setAttribute('height','46');
+ const add=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);s.append(e)};
+ add('circle',{cx:24,cy:24,r:23,fill:'#3b2c18',stroke:'#8a6a2c','stroke-width':2});
+ peek.forEach((x,i)=>{const a=(-90+i*60)*Math.PI/180;add('circle',{cx:24+Math.cos(a)*14,cy:24+Math.sin(a)*14,r:6,fill:x?'#d2a94f':'#0b0605',stroke:'#8a6a2c','stroke-width':1.5})});
+ add('path',{d:'M24 1 L20.5 6.5 L27.5 6.5Z',fill:'#d2a94f'});
+ return s
+}
+function copyText(text,btn){
+ const label=btn.dataset.label||(btn.dataset.label=btn.textContent);
+ const done=()=>{btn.textContent='Copied';setTimeout(()=>{btn.textContent=label},1500)};
+ const fallback=()=>{
+  const ta=el('textarea');ta.value=text;ta.style.cssText='position:fixed;opacity:0';
+  document.body.append(ta);ta.select();
+  let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}
+  ta.remove();
+  if(ok)done();else prompt('Copy this',text)
+ };
+ if(navigator.clipboard&&window.isSecureContext)navigator.clipboard.writeText(text).then(done,fallback);
+ else fallback()
 }
 function buildRules(){
  const b=$('rulebody');
@@ -80,12 +103,13 @@ function renderHud(v,mine,over){
  $('deck').textContent='Draw pile '+v.deck;
  $('role').textContent=v.mode==='roles'?'You are a '+v.role+(v.mates.length?'. Fellow Fixers: '+v.mates.join(', '):'')+'.':'';
  $('banner').textContent=over?v.winText:(v.players[v.me].alive?'':'You are out. Watch the table.');
- $('peek').replaceChildren(...(v.peek?[el('span','muted','Last Inspect'),...v.peek.map(x=>el('span','pip'+(x?' on':'')))]:[]));
+ $('peek').replaceChildren(...(v.peek?[chamberSvg(v.peek),el('span',null,'Last Inspect')]:[]));
+ $('status').classList.toggle('wait',!mine);
  document.title=(mine?'Your turn - ':'')+'Ride or Die Roulette'
 }
 function renderLog(v){
  const box=$('log');
- box.replaceChildren(...v.log.map(t=>el('div',null,t)));
+ box.replaceChildren(...v.log.map(t=>el('div',t.startsWith('BANG')?'bang':/^It is /.test(t)?'turn':null,t)));
  box.scrollTop=box.scrollHeight
 }
 function promptFor(v,mine,voting){
@@ -96,7 +120,7 @@ function promptFor(v,mine,voting){
   return['Name the card you want.',[...names,cancel]]
  }
  if(pick)return[{shoot:'Choose a target.',steal:'Choose a player to steal from.',trial:'Choose a card to discard for the Trial.'}[pick.k],[cancel]];
- if(mine)return['Your turn. Play cards, then pull the trigger.',[]];
+ if(mine)return['Play cards, then pull the trigger.',[]];
  return null
 }
 function renderPrompt(v,mine,voting){
@@ -119,6 +143,7 @@ function renderLabels(v,voting){
   if(i===v.me)return;
   const can=p.alive&&(tgt||voting);
   const d=el('div','lbl'+(p.alive?'':' dead')+(i===v.turn&&v.winner===null?' turn':'')+(can?' pick':''));
+  d.style.setProperty('--r',((i*37)%5-2)*.7+'deg');
   const votes=v.vote?Object.values(v.vote.votes).filter(t=>t===i).length:0;
   const info=p.alive?p.n+(p.n===1?' card':' cards'):(p.role||'out');
   d.append(el('b',null,p.name),el('small',null,[info,p.imm?'immune':'',votes?votes+(votes===1?' vote':' votes'):''].filter(Boolean).join(', ')));
@@ -185,8 +210,8 @@ function uiFrame(now){
  lbls.forEach(l=>{
   const q=l.v.clone().project(cam);
   // keep off-screen seats reachable by pinning their label to the screen edge
-  const nx=Math.max(-.86,Math.min(.86,q.x)),ny=Math.max(-.6,Math.min(.9,q.y));
-  l.d.style.left=(nx*.5+.5)*rw+'px';l.d.style.top=(-ny*.5+.5)*rh+'px';l.d.style.display=q.z<1?'block':'none'
+  const half=l.d.offsetWidth/2+6,ny=Math.max(-.6,Math.min(.9,q.y));
+  l.d.style.left=Math.max(half,Math.min(rw-half,(q.x*.5+.5)*rw))+'px';l.d.style.top=(-ny*.5+.5)*rh+'px';l.d.style.display=q.z<1?'block':'none'
  });
  showPreview();
  if(toastUntil&&now>toastUntil){toastUntil=0;$('toast').textContent=''}

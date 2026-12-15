@@ -6,29 +6,47 @@
 <title>Ride or Die Roulette</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IM+Fell+English:ital@0;1&family=Special+Elite&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rye&family=Zilla+Slab:wght@400;600&family=Courier+Prime:wght@400;700&display=swap">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<div id="bg" aria-hidden="true">
+ <svg id="cyl" viewBox="0 0 400 400">
+  <defs>
+   <radialGradient id="metal" cx="40%" cy="35%" r="75%"><stop offset="0" stop-color="#8a7448"/><stop offset=".55" stop-color="#4a3b22"/><stop offset="1" stop-color="#1f170c"/></radialGradient>
+   <radialGradient id="hole" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#000"/><stop offset=".8" stop-color="#0b0605"/><stop offset="1" stop-color="#2a1d10"/></radialGradient>
+   <radialGradient id="brass" cx="38%" cy="32%" r="80%"><stop offset="0" stop-color="#f1d27c"/><stop offset=".5" stop-color="#c39a45"/><stop offset="1" stop-color="#6d521f"/></radialGradient>
+   <mask id="cut"><rect width="400" height="400" fill="#fff"/><g fill="#000"><circle cx="200" cy="14" r="30" transform="rotate(30 200 200)"/><circle cx="200" cy="14" r="30" transform="rotate(90 200 200)"/><circle cx="200" cy="14" r="30" transform="rotate(150 200 200)"/><circle cx="200" cy="14" r="30" transform="rotate(210 200 200)"/><circle cx="200" cy="14" r="30" transform="rotate(270 200 200)"/><circle cx="200" cy="14" r="30" transform="rotate(330 200 200)"/></g></mask>
+  </defs>
+  <circle cx="200" cy="200" r="192" fill="url(#metal)" stroke="#8a6a2c" stroke-width="4" mask="url(#cut)"/>
+  <circle cx="200" cy="200" r="150" fill="none" stroke="#0006" stroke-width="3"/>
+  <g transform="rotate(0 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g><g transform="rotate(60 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g><g transform="rotate(120 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g><g transform="rotate(180 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g><g transform="rotate(240 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g><g transform="rotate(300 200 200)"><circle cx="200" cy="88" r="46" fill="url(#hole)" stroke="#a68535" stroke-width="5"/><g class="bul"><circle cx="200" cy="88" r="36" fill="url(#brass)"/><circle cx="200" cy="88" r="26" fill="none" stroke="#6d521f" stroke-width="3"/><circle cx="200" cy="88" r="10" fill="#8a6a2c" stroke="#4a3412" stroke-width="2"/></g></g>
+  <circle cx="200" cy="200" r="40" fill="url(#brass)" stroke="#6d521f" stroke-width="4"/>
+  <circle cx="200" cy="200" r="15" fill="#2a1d10" stroke="#8a6a2c" stroke-width="3"/>
+  <path d="M62 128 A150 150 0 0 1 150 48" fill="none" stroke="#fff" stroke-opacity=".16" stroke-width="10" stroke-linecap="round"/>
+ </svg>
+</div>
 <main id="lobby">
- <h1>Ride or Die Roulette</h1>
- <label>Name<input id="nm" maxlength="15" autocomplete="off"></label>
- <section id="entry">
-  <button id="host" class="primary">Host a table</button>
-  <div class="or">or join with a room code</div>
-  <div class="row"><input id="code" maxlength="4" placeholder="ABCD" autocomplete="off"><button id="join">Join</button></div>
- </section>
- <section id="room" class="hide">
-  <div class="roomhead"><div><span class="muted">Room code</span><strong id="roomcode"></strong></div><button id="copy">Copy invite link</button></div>
-  <ol id="roster"></ol>
-  <div id="hostctl" class="hide">
-   <label>Mode<select id="mode"><option value="ffa">Free-for-All</option><option value="roles">Hidden Roles</option></select></label>
-   <p id="modeinfo" class="muted"></p>
-   <button id="start" class="primary" disabled>Deal the cards</button>
-  </div>
-  <p id="waiting" class="muted hide">Waiting for the host to start.</p>
- </section>
- <p id="msg" role="status"></p>
+ <div class="poster">
+  <h1>Ride or Die Roulette</h1>
+  <label>Name<input id="nm" maxlength="15" autocomplete="off"></label>
+  <section id="entry">
+   <button id="host" class="primary">Host a table</button>
+   <div class="or">or join with a room code</div>
+   <div class="row"><input id="code" maxlength="4" placeholder="ABCD" autocomplete="off"><button id="join">Join</button></div>
+  </section>
+  <section id="room" class="hide">
+   <div class="roomhead"><div><span class="lab">Room code</span><div id="roomcode" title="Click to copy"></div></div><div class="copybtns"><button id="copycode">Copy code</button><button id="copy">Copy link</button></div></div>
+   <ul id="roster"></ul>
+   <div id="hostctl" class="hide">
+    <label>Mode<select id="mode"><option value="ffa">Free-for-All</option><option value="roles">Hidden Roles</option></select></label>
+    <p id="modeinfo"></p>
+    <button id="start" class="primary" disabled>Deal the cards</button>
+   </div>
+   <p id="waiting" class="hide">Waiting for the host to start.</p>
+  </section>
+  <p id="msg" role="status"></p>
+ </div>
 </main>
 <div id="game" class="hide">
  <div id="stage">
@@ -36,10 +54,11 @@
   <div id="labels"></div>
   <div id="flash"></div>
   <header id="hud">
-   <div id="status"><strong id="turn"></strong><span id="deck"></span><span id="role"></span><div id="peek"></div></div>
+   <div id="status"><strong id="turn"></strong><span id="deck"></span><span id="role"></span></div>
    <nav><button id="rulesbtn" class="ghost">Rules</button><button id="mute" class="ghost"></button><button id="leave" class="ghost">Leave</button></nav>
   </header>
   <div id="banner"></div>
+  <div id="peek"></div>
   <div id="hints">
    <div id="prompt" class="hide"><span id="ptext"></span><span id="pbtns"></span></div>
    <div id="toast" role="status"></div>
