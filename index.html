@@ -64,11 +64,13 @@
    <nav><button id="rulesbtn" class="ghost">Rules</button><button id="mute" class="ghost"></button><button id="leave" class="ghost">Leave</button></nav>
   </header>
   <div id="banner"></div>
+  <div id="callout"></div>
   <div id="peek"></div>
   <div id="hints">
    <div id="prompt" class="hide"><span id="ptext"></span><span id="pbtns"></span></div>
    <div id="toast" role="status"></div>
   </div>
+  <div id="deal" class="hide"><div class="dealbox"><div id="dealcyl"></div><span>Loading the chamber</span></div></div>
   <aside id="preview" class="hide"><div id="pbox"><img id="pimg" alt=""></div><div id="pcap"><b id="pname"></b><span id="pdesc"></span></div></aside>
  </div>
  <footer id="bar">
@@ -77,12 +79,14 @@
  </footer>
 </div>
 <div id="rules" class="overlay hide"><div class="sheet"><h2>How to play</h2><div id="rulebody"></div><button id="rclose">Close</button></div></div>
+<canvas id="fxc"></canvas>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script src="js/config.js"></script>
 <script src="js/engine.js"></script>
 <script src="js/scene.js"></script>
+<script src="js/fx.js"></script>
 <script src="js/net.js"></script>
 <script src="js/ui.js"></script>
 <script src="js/main.js"></script>

@@ -24,6 +24,7 @@ const say=(g,t)=>{g.log.push(t);g.logN++;if(g.log.length>40)g.log.shift()};
 const insert=(g,c)=>g.deck.splice(rnd(g.deck.length+1),0,c);
 const empties=g=>g.slots.map((v,i)=>v?-1:i).filter(i=>i>=0);
 const FD=['lays a card face-down by the revolver.','slides a card face-down across the felt.','sets down a hidden card beside the gun.','places a card face-down. Nobody knows what it does.'];
+const CLICKS=['Click.','Click. Nothing.','Empty chamber.','Click. Lucky.'];
 const addPlay=(g,by,c)=>{g.plays.push({k:++g.pk,by,c});if(g.plays.length>8)g.plays.shift()};
 
 function draw(g,p){
@@ -57,11 +58,12 @@ function fire(g,v){
  g.slots[g.ptr]=0;g.ptr=(g.ptr+1)%CH;g.pulls++;
  g.players.forEach(q=>{if(q.peek){q.peek.slots[q.peek.ptr]=0;q.peek.ptr=(q.peek.ptr+1)%CH}});
  g.shot={k:g.pulls,who:v.id,hit:!!hit};g.shots.push(g.shot);if(g.shots.length>8)g.shots.shift();
- if(!hit){say(g,v.name+' pulls the trigger. Click.');return true}
+ if(!hit){say(g,v.name+' pulls the trigger. '+CLICKS[rnd(CLICKS.length)]);return true}
  const i=v.hand.indexOf('life');
  let saved=false;
  if(i>=0){v.hand.splice(i,1);g.discard.push('life');saved=true;say(g,'BANG! '+v.name+' burns a Life Card and survives.')}
  else{say(g,'BANG! '+v.name+' is dead.');kill(g,v)}
+ g.shot.saved=saved;
  topUp(g);
  return saved
 }

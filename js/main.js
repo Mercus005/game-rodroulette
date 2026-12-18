@@ -3,7 +3,8 @@ const MODE_INFO={ffa:'The last player alive wins.',roles:'Gamblers hunt the Fixe
 $('nm').value=store.get('rodr-name')||'';
 const roomParam=new URLSearchParams(location.search).get('room');
 if(roomParam)$('code').value=roomParam.toUpperCase().slice(0,4);
-buildRules();buildPeek();
+buildRules();buildPeek();pxInit();
+const dc=$('cyl').cloneNode(true);dc.removeAttribute('id');dc.removeAttribute('style');$('dealcyl').append(dc);
 const segBtns=[...document.querySelectorAll('#seg button')];
 const setMode=m=>{
  $('mode').value=m;$('modeinfo').textContent=MODE_INFO[m];
@@ -35,8 +36,13 @@ addEventListener('keydown',e=>{
  else if(pick){pick=false;render(V)}
 });
 const cv=$('c');
-cv.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')hovered=cardAt(e)});
-cv.addEventListener('pointerleave',()=>{hovered=-1});
+cv.addEventListener('pointermove',e=>{
+ if(e.pointerType!=='mouse')return;
+ hovered=cardAt(e);
+ const r=cv.getBoundingClientRect();
+ ptr.x=(e.clientX-r.left)/r.width*2-1;ptr.y=-((e.clientY-r.top)/r.height*2-1);ptr.on=true
+});
+cv.addEventListener('pointerleave',()=>{hovered=-1;ptr.x=0;ptr.y=0;ptr.on=false});
 cv.addEventListener('pointerdown',e=>{
  const i=cardAt(e);
  if(i<0){selected=-1;return}

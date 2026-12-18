@@ -89,7 +89,7 @@ function flight(by,id,v){
  const p0=mine?new THREE.Vector3(0,2.1,6.4):new THREE.Vector3(-Math.sin(a)*4.4,1.2,Math.cos(a)*4.4);
  const pile=id?PILES.up:PILES.down,p1=pile.p.clone();p1.y+=pile.list.length*.04;
  g.position.copy(p0);m.rotation.x=(mine&&id)?-.5:Math.PI/2;g.rotation.y=a;S.add(g);
- tweens.push({g,m,p0,p1,x0:m.rotation.x,x1:id?-Math.PI/2:Math.PI/2,y0:a,y1:0,t0:performance.now(),d:650});
+ tweens.push({g,m,p0,p1,x0:m.rotation.x,x1:id?-Math.PI/2:Math.PI/2,y0:a,y1:0,t0:performance.now(),d:650,done:()=>poof(p1)});
  pile.list.push(g);
  if(pile.list.length>10){S.remove(pile.list.shift());pile.list.forEach(q=>{q.position.y-=.04});tweens.forEach(t=>{if(pile.list.includes(t.g))t.p1.y-=.04})}
 }
@@ -98,6 +98,7 @@ function stepTweens(now){
   const u=Math.min(1,(now-t.t0)/t.d),e=u*u*(3-2*u);
   t.g.position.lerpVectors(t.p0,t.p1,e);t.g.position.y+=Math.sin(Math.PI*e)*1.1;
   t.m.rotation.x=t.x0+(t.x1-t.x0)*e;t.g.rotation.y=t.y0+(t.y1-t.y0)*e;
+  if(u>=1&&t.done)t.done();
   return u<1
  })
 }
@@ -114,13 +115,15 @@ function layoutHand(now){
   const o=i-(n-1)/2,up=(i===hovered||i===selected)?1:0;
   const tx=o*sp,ty=-hh*.64-Math.abs(o)*.015+up*.3+Math.sin(now/700+i)*.006,tz=-2.2+up*.35+i*.01,rz=-o*.05*(1-up),rx=-.35*(1-up);
   m.position.x+=(tx-m.position.x)*.25;m.position.y+=(ty-m.position.y)*.25;m.position.z+=(tz-m.position.z)*.25;
-  m.rotation.z+=(rz-m.rotation.z)*.25;m.rotation.x+=(rx-m.rotation.x)*.25;m.scale.setScalar(m.scale.x+(1+up*.45-m.scale.x)*.25)
+  let ay=0,ax=0;
+  if(up&&ptr.on){tmpV.setFromMatrixPosition(m.matrixWorld).project(cam);ay=Math.max(-.4,Math.min(.4,(ptr.x-tmpV.x)*1.2));ax=Math.max(-.3,Math.min(.3,(tmpV.y-ptr.y)*.8))}
+  m.rotation.z+=(rz-m.rotation.z)*.25;m.rotation.x+=(rx+ax-m.rotation.x)*.25;m.rotation.y+=(ay-m.rotation.y)*.2;m.scale.setScalar(m.scale.x+(1+up*.45-m.scale.x)*.25)
  })
 }
 function shotAnim(s,v){
  const n=v.players.length,a=(s.who-v.me)/n*Math.PI*2;
  const to=s.who===v.me?new THREE.Vector3(0,1.9,5.7):new THREE.Vector3(-Math.sin(a)*3.4,1,Math.cos(a)*3.4);
- ganim={t0:performance.now(),to,hit:s.hit,done:false}
+ ganim={t0:performance.now(),to,hit:s.hit,saved:s.saved,who:s.who,done:false}
 }
 
 let selected=-1,hovered=-1,handKey='',hand3=[],tweens=[],figs=[],shakeT=0,kick=-1e9,spin=0,rw=0,rh=0,ganim=null;
@@ -136,9 +139,15 @@ function seats(v){
   if(i===v.me)return;
   const{a,x:sx,z:sz}=seatPos(i,v);
   const g=new THREE.Group();g.position.set(sx*6.3,0,sz*6.3);
-  const b=mk(GB,p.alive?(i===v.turn?MT:MA):MD);
-  if(playerModel){const w=new THREE.Group();w.add(playerModel.clone(true));if(!p.alive){w.rotation.z=1.5;w.position.y=.3}g.rotation.y=Math.PI-a;g.add(w)}
-  else if(p.alive){b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;g.add(b,h)}
+  const b=mk(GB,p.alive?PMAT[i%PCOL.length]:MD);
+  g.rotation.y=Math.PI-a;
+  g.userData={k:i,dead:!p.alive,turn:i===v.turn&&p.alive&&v.winner===null};
+  if(playerModel){const w=new THREE.Group();w.add(playerModel.clone(true));if(!p.alive){w.rotation.z=1.5;w.position.y=.3}g.add(w)}
+  else if(p.alive){
+   b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;
+   const eyes=[-1,1].map(sd=>{const e=new THREE.Group();e.add(mk(EYE,MW));const k=mk(PUP,MK);k.position.z=.07;e.add(k);e.position.set(sd*.15,1.88,.34);return e});
+   g.add(b,h,...eyes);g.userData.eyes=eyes
+  }
   else{b.rotation.z=1.5;b.position.y=.3;g.add(b)}
   if(i===v.turn&&p.alive&&v.winner===null){const r=mk(GR,MBk);r.rotation.x=-Math.PI/2;r.position.y=.05;g.add(r)}
   S.add(g);figs.push(g);
@@ -178,14 +187,30 @@ function sceneFrame(now){
   else{
    const e=x=>x*x*(3-2*x),k=u<.3?e(u/.3):u<.6?1:1-e((u-.6)/.4);
    gun.position.lerpVectors(HOME,ganim.to,k);gun.rotation.x=-.6*k;pin.visible=false;
-   if(!ganim.done&&u>.45){ganim.done=true;fx(ganim.hit)}
+   if(!ganim.done&&u>.45){ganim.done=true;fx(ganim)}
   }
  }else gun.position.z=Math.max(0,1-(now-kick)/220)*.18;
  stepTweens(now);layoutHand(now);
  lamp.intensity=1.35+Math.sin(now/310)*.06+Math.random()*.04;
  const sh=Math.max(0,(shakeT-now)/450);
  const tall=cam.aspect<1;
- cam.position.set((Math.random()-.5)*.3*sh,(tall?4.2:3.4)+Math.sin(now/900)*.04+(Math.random()-.5)*.3*sh,tall?10.2:8.4);
- cam.lookAt(0,.4,-1);
+ ptr.sx+=(ptr.x-ptr.sx)*.05;ptr.sy+=(ptr.y-ptr.sy)*.05;
+ cam.position.set((Math.random()-.5)*.3*sh+ptr.sx*.5,(tall?4.2:3.4)+Math.sin(now/900)*.04+(Math.random()-.5)*.3*sh,tall?10.2:8.4);
+ cam.lookAt(ptr.sx*.3,.4+ptr.sy*.15,-1);
+ figs.forEach(o=>{
+  if(!o.isGroup||o.userData.dead)return;
+  const k=o.userData.k||0;
+  o.position.y=Math.sin(now/650+k*1.9)*.05;
+  o.scale.setScalar(o.userData.turn?1+Math.sin(now/220)*.03:1);
+  (o.userData.eyes||[]).forEach(e=>{e.scale.y=((now+k*900)%3600<130)?.1:1})
+ })
  R.render(S,cam)
 }
+
+// Player colors, shared with the name tags, plus pointer state for tilt and parallax
+const PCOL=[0xe0a93e,0x2dd4bf,0xef6b5b,0xa78bfa,0x8fd14f,0x38bdf8,0xf472b6,0xd6c7a1];
+const PCSS=PCOL.map(c=>'#'+c.toString(16).padStart(6,'0'));
+const PMAT=PCOL.map(c=>mat(c));
+const EYE=new THREE.SphereGeometry(.1,8,6),PUP=new THREE.SphereGeometry(.055,6,5);
+const MW=new THREE.MeshBasicMaterial({color:0xffffff}),MK=new THREE.MeshBasicMaterial({color:0x111111});
+const ptr={x:0,y:0,sx:0,sy:0,on:false},tmpV=new THREE.Vector3();

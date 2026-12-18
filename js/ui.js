@@ -11,7 +11,7 @@ function mkStore(name){
 }
 const store=mkStore('localStorage'),sess=mkStore('sessionStorage');
 // pick is a pending choice: {k:'shoot'|'steal'|'name'|'trial', ...}
-let V=null,pick=false,seen=null,lastShot=null,shotQ=[],gidSeen=null,wasMine=false,toastUntil=0,lbls=[],labelEls=[],shownN=0,prevId=null;
+let V=null,pick=false,seen=null,lastShot=null,shotQ=[],gidSeen=null,wasMine=false,toastUntil=0,lbls=[],labelEls=[],shownN=0,prevId=null,celebrated=false,hadVote=false,prevCount=0;
 let muted=store.get('rodr-muted')==='1';
 
 const sfx=n=>{
@@ -21,20 +21,29 @@ const sfx=n=>{
 };
 function toast(t){$('toast').textContent=t;toastUntil=performance.now()+2600}
 function msg(t){if($('game').classList.contains('hide'))$('msg').textContent=t;else toast(t)}
-const showGame=()=>{$('lobby').classList.add('hide');$('bg').classList.add('hide');$('game').classList.remove('hide')};
+const showGame=()=>{$('lobby').classList.add('hide');$('bg').classList.add('dim');$('game').classList.remove('hide')};
 const lock=b=>{$('host').disabled=b;$('join').disabled=b};
 const nameVal=()=>{const n=($('nm').value.trim()||'Player').slice(0,15);store.set('rodr-name',n);return n};
 
 function showLobby(names,you){
  $('entry').classList.add('hide');$('room').classList.remove('hide');
- $('roomcode').replaceChildren(...[...roomCode].map(c=>el('span',null,c)));
+ const rc=$('roomcode');
+ if(rc.dataset.code!==roomCode){
+  rc.dataset.code=roomCode;
+  rc.replaceChildren(...[...roomCode].map((c,i)=>{const s=el('span',null,c);s.style.setProperty('--i',i);return s}))
+ }
  $('roster').replaceChildren(...names.map((n,i)=>{
-  const li=el('li'),tags=el('span','tags');
+  const li=el('li',i>=prevCount?'enter':null),tags=el('span','tags');
   if(i===0)tags.append(el('span','tag','host'));
   if(i===you)tags.append(el('span','tag','you'));
   li.append(el('span','pname',n),tags);
   return li
  }));
+ if(prevCount>0&&names.length>prevCount){
+  const r=$('cyl').getBoundingClientRect();
+  burst(r.left+r.width*.5,r.top+r.height*.5,28,{speed:340,size:2.4,life:.9,g:200,shape:'streak'});sfx('click')
+ }
+ prevCount=names.length;
  $('hostctl').classList.toggle('hide',!isHost);
  $('waiting').classList.toggle('hide',isHost);
  $('start').disabled=names.length<2;
@@ -99,7 +108,8 @@ function resetScene(v){
  tweens=[];seen=null;lastShot=null;shotQ=[];ganim=null;handKey='';pick=false;
  gun.position.copy(HOME);gun.rotation.x=0;pin.visible=true;
  $('labels').replaceChildren();labelEls=[];
- $('log').replaceChildren();shownN=0
+ $('log').replaceChildren();shownN=0;celebrated=false;hadVote=false;
+ if(v.logN<=2)dealIntro()
 }
 function render(v){
  if(gidSeen!==v.gid)resetScene(v);
@@ -119,7 +129,12 @@ function render(v){
 }
 function renderHud(v,mine,over){
  const cur=v.players[v.turn];
- $('turn').textContent=over?'Game over':mine?'Your turn':cur.away?'Waiting for '+cur.name+' to reconnect':'Waiting for '+cur.name;
+ const tt=over?'Game over':mine?'Your turn':cur.away?'Waiting for '+cur.name+' to reconnect':'Waiting for '+cur.name;
+ if($('turn').textContent!==tt){
+  $('turn').textContent=tt;
+  $('turn').classList.remove('bump');void $('turn').offsetWidth;$('turn').classList.add('bump')
+ }
+ if(over&&!celebrated){celebrated=true;confetti()}
  $('deck').textContent='Draw pile '+v.deck;
  $('role').textContent=v.mode==='roles'?'You are a '+v.role+(v.mates.length?'. Fellow Fixers: '+v.mates.join(', '):'')+'.':'';
  $('banner').textContent=over?v.winText:(v.players[v.me].alive?'':'You are out. Watch the table.');
@@ -174,6 +189,7 @@ function renderLabels(v,voting){
   const votes=v.vote?Object.values(v.vote.votes).filter(t=>t===i).length:0;
   const info=p.alive?(p.away?'reconnecting':p.n+(p.n===1?' card':' cards')):(p.role||'out');
   d.className='lbl'+(p.alive?'':' dead')+(i===v.turn&&v.winner===null?' turn':'')+(can?' pick':'');
+  d.style.setProperty('--c',PCSS[i%PCSS.length]);
   d.firstChild.textContent=p.name;
   d.lastChild.textContent=[info,p.imm?'immune':'',votes?votes+(votes===1?' vote':' votes'):''].filter(Boolean).join(', ');
   d.onclick=can?()=>pickTarget(v,i,voting):null;
@@ -187,13 +203,16 @@ function renderLabels(v,voting){
 function syncEvents(v,mine){
  const top=v.plays.length?v.plays[v.plays.length-1].k:0;
  if(seen===null)seen=top;
- v.plays.filter(p=>p.k>seen).forEach(p=>{flight(p.by,p.c,v);sfx('play')});
+ const CALL={skip:'Skip',shoot2:'Shoot shoot',ride:'Let it ride',draw2:'Draw two'};
+ v.plays.filter(p=>p.k>seen).forEach(p=>{flight(p.by,p.c,v);sfx('play');if(CALL[p.c])callout(CALL[p.c],p.c==='ride'?'ride':'play')});
  seen=Math.max(seen,top);
  const lk=v.shots.length?v.shots[v.shots.length-1].k:0;
  if(lastShot===null)lastShot=lk;
  else if(lk>lastShot){v.shots.filter(q=>q.k>lastShot).forEach(q=>shotQ.push(q));lastShot=lk}
  if(mine&&!wasMine)sfx('turn');
- wasMine=mine
+ wasMine=mine;
+ if(v.vote&&!hadVote)callout('Trial','play');
+ hadVote=!!v.vote
 }
 
 function playCard(i){
@@ -215,12 +234,34 @@ function playCard(i){
  if(c==='shoot2'){pick={k:'shoot',i};render(V);return}
  pick=false;send({t:'play',i})
 }
-function fx(hit){
- if(hit){
+function fx(s){
+ const gp=screenOf(gun.position);
+ if(s.hit){
   const f=$('flash');
-  f.style.transition='none';f.style.opacity=.85;void f.offsetWidth;f.style.transition='opacity .7s';f.style.opacity=0;
-  shakeT=performance.now()+450;sfx('bang')
- }else{kick=performance.now();sfx('click')}
+  f.style.transition='none';f.style.opacity=s.saved?.35:.85;void f.offsetWidth;f.style.transition='opacity .7s';f.style.opacity=0;
+  shakeT=performance.now()+(s.saved?250:450);sfx('bang');
+  if(s.saved){burst(gp.x,gp.y,34,{color:'#ffd27a',speed:380,size:3,life:.9,g:300});callout('Saved','saved')}
+  else{
+   burst(gp.x,gp.y,46,{color:'#ff8a4d',speed:520,size:3,life:.8,g:420,shape:'streak'});
+   burst(gp.x,gp.y,22,{color:'#ffe3a0',speed:260,size:2.4,life:.6,g:200});
+   callout('Bang','bang');
+   const st=$('stage');st.classList.remove('punch');void st.offsetWidth;st.classList.add('punch')
+  }
+ }else{
+  kick=performance.now();sfx('click');
+  burst(gp.x,gp.y,8,{color:'#cfcbc0',speed:120,size:2,life:.5,g:40});callout('Click','click')
+ }
+}
+// Short spin-up shown when a new game is dealt
+function dealIntro(){
+ if(calm)return;
+ const d=$('deal'),svg=d.querySelector('svg');
+ d.classList.remove('hide','out');
+ svg.style.animation='none';void svg.getBoundingClientRect();svg.style.animation='';
+ svg.querySelectorAll('.bul').forEach((b,i)=>b.classList.toggle('on',i===0));
+ for(let k=0;k<6;k++)setTimeout(()=>sfx('click'),200+k*190);
+ setTimeout(()=>d.classList.add('out'),1500);
+ setTimeout(()=>d.classList.add('hide'),1950)
 }
 // Large preview of the hovered or selected card, shown at full art quality
 function showPreview(){
@@ -247,4 +288,4 @@ function uiFrame(now){
  showPreview();
  if(toastUntil&&now>toastUntil){toastUntil=0;$('toast').textContent=''}
 }
-function frame(now){requestAnimationFrame(frame);sceneFrame(now);uiFrame(now)}
+function frame(now){requestAnimationFrame(frame);sceneFrame(now);uiFrame(now);pxStep(now)}
