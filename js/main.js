@@ -4,7 +4,7 @@ $('nm').value=store.get('rodr-name')||'';
 const roomParam=new URLSearchParams(location.search).get('room');
 if(roomParam)$('code').value=roomParam.toUpperCase().slice(0,4);
 buildRules();buildPeek();pxInit();
-const dc=$('cyl').cloneNode(true);dc.removeAttribute('id');dc.removeAttribute('style');$('dealcyl').append(dc);
+drawCylinder($('cyl'),0);drawRoster([],-1);
 const segBtns=[...document.querySelectorAll('#seg button')];
 const setMode=m=>{
  $('mode').value=m;$('modeinfo').textContent=MODE_INFO[m];

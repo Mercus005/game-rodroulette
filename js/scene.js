@@ -139,15 +139,10 @@ function seats(v){
   if(i===v.me)return;
   const{a,x:sx,z:sz}=seatPos(i,v);
   const g=new THREE.Group();g.position.set(sx*6.3,0,sz*6.3);
-  const b=mk(GB,p.alive?PMAT[i%PCOL.length]:MD);
+  const b=mk(GB,p.alive?(i===v.turn?MT:MA):MD);
   g.rotation.y=Math.PI-a;
-  g.userData={k:i,dead:!p.alive,turn:i===v.turn&&p.alive&&v.winner===null};
   if(playerModel){const w=new THREE.Group();w.add(playerModel.clone(true));if(!p.alive){w.rotation.z=1.5;w.position.y=.3}g.add(w)}
-  else if(p.alive){
-   b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;
-   const eyes=[-1,1].map(sd=>{const e=new THREE.Group();e.add(mk(EYE,MW));const k=mk(PUP,MK);k.position.z=.07;e.add(k);e.position.set(sd*.15,1.88,.34);return e});
-   g.add(b,h,...eyes);g.userData.eyes=eyes
-  }
+  else if(p.alive){b.position.y=.75;const h=mk(GHd,MSk);h.position.y=1.8;g.add(b,h)}
   else{b.rotation.z=1.5;b.position.y=.3;g.add(b)}
   if(i===v.turn&&p.alive&&v.winner===null){const r=mk(GR,MBk);r.rotation.x=-Math.PI/2;r.position.y=.05;g.add(r)}
   S.add(g);figs.push(g);
@@ -197,20 +192,10 @@ function sceneFrame(now){
  ptr.sx+=(ptr.x-ptr.sx)*.05;ptr.sy+=(ptr.y-ptr.sy)*.05;
  cam.position.set((Math.random()-.5)*.3*sh+ptr.sx*.5,(tall?4.2:3.4)+Math.sin(now/900)*.04+(Math.random()-.5)*.3*sh,tall?10.2:8.4);
  cam.lookAt(ptr.sx*.3,.4+ptr.sy*.15,-1);
- figs.forEach(o=>{
-  if(!o.isGroup||o.userData.dead)return;
-  const k=o.userData.k||0;
-  o.position.y=Math.sin(now/650+k*1.9)*.05;
-  o.scale.setScalar(o.userData.turn?1+Math.sin(now/220)*.03:1);
-  (o.userData.eyes||[]).forEach(e=>{e.scale.y=((now+k*900)%3600<130)?.1:1})
- })
  R.render(S,cam)
 }
 
 // Player colors, shared with the name tags, plus pointer state for tilt and parallax
 const PCOL=[0xe0a93e,0x2dd4bf,0xef6b5b,0xa78bfa,0x8fd14f,0x38bdf8,0xf472b6,0xd6c7a1];
 const PCSS=PCOL.map(c=>'#'+c.toString(16).padStart(6,'0'));
-const PMAT=PCOL.map(c=>mat(c));
-const EYE=new THREE.SphereGeometry(.1,8,6),PUP=new THREE.SphereGeometry(.055,6,5);
-const MW=new THREE.MeshBasicMaterial({color:0xffffff}),MK=new THREE.MeshBasicMaterial({color:0x111111});
 const ptr={x:0,y:0,sx:0,sy:0,on:false},tmpV=new THREE.Vector3();

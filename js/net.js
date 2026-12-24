@@ -55,7 +55,7 @@ function onJoin(c,m){
   sendAll();return
  }
  if(game){c.send({t:'err',e:'That game has already started.',fatal:true});return}
- if(lobby.length>=8){c.send({t:'err',e:'The table is full.',fatal:true});return}
+ if(lobby.length>=MAX_SEATS){c.send({t:'err',e:'The table is full.',fatal:true});return}
  conns.push(c);lobby.push(uniqueName(String(m.name).trim().slice(0,15)||'Player'));tokens.push(token);lobbySync()
 }
 function dropPlayer(pid){

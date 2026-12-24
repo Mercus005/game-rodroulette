@@ -13,3 +13,4 @@ const ASSETS={
  table:{url:'assets/table.glb',pos:[0,0,0],rot:[0,0,0],scale:1},
  sfx:{play:'sfx/play.mp3',click:'sfx/click.mp3',bang:'sfx/bang.mp3',turn:'sfx/turn.mp3'}
 };
+const MAX_SEATS=8;

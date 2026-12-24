@@ -25,20 +25,27 @@ const showGame=()=>{$('lobby').classList.add('hide');$('bg').classList.add('dim'
 const lock=b=>{$('host').disabled=b;$('join').disabled=b};
 const nameVal=()=>{const n=($('nm').value.trim()||'Player').slice(0,15);store.set('rodr-name',n);return n};
 
+function drawRoster(names,you){
+ const rows=names.map((n,i)=>{
+  const li=el('li',i>=prevCount?'enter':null),tags=el('span','tags');
+  if(i===0)tags.append(el('span','tag','host'));
+  if(i===you)tags.append(el('span','tag you','you'));
+  li.append(el('span','pname',n),tags);
+  return li
+ });
+ for(let i=names.length;i<MAX_SEATS;i++){const li=el('li','empty');li.setAttribute('aria-hidden','true');rows.push(li)}
+ $('roster').replaceChildren(...rows);
+ $('seats').textContent=names.length+' of '+MAX_SEATS+' contracted'
+}
 function showLobby(names,you){
  $('entry').classList.add('hide');$('room').classList.remove('hide');
+ $('lobby').classList.add('inroom');
  const rc=$('roomcode');
  if(rc.dataset.code!==roomCode){
   rc.dataset.code=roomCode;
   rc.replaceChildren(...[...roomCode].map((c,i)=>{const s=el('span',null,c);s.style.setProperty('--i',i);return s}))
  }
- $('roster').replaceChildren(...names.map((n,i)=>{
-  const li=el('li',i>=prevCount?'enter':null),tags=el('span','tags');
-  if(i===0)tags.append(el('span','tag','host'));
-  if(i===you)tags.append(el('span','tag','you'));
-  li.append(el('span','pname',n),tags);
-  return li
- }));
+ drawRoster(names,you);
  if(prevCount>0&&names.length>prevCount){
   const r=$('cyl').getBoundingClientRect();
   burst(r.left+r.width*.5,r.top+r.height*.5,28,{speed:340,size:2.4,life:.9,g:200,shape:'streak'});sfx('click')
@@ -48,7 +55,7 @@ function showLobby(names,you){
  $('waiting').classList.toggle('hide',isHost);
  $('start').disabled=names.length<2;
  $('cyl').style.setProperty('--a',names.length*60+'deg');
- [...$('cyl').querySelectorAll('.bul')].forEach((b,k)=>b.classList.toggle('on',k<names.length));
+ drawCylinder($('cyl'),names.length);
  $('msg').textContent=''
 }
 const inviteUrl=()=>location.origin+location.pathname+'?room='+roomCode;
@@ -86,18 +93,18 @@ function buildPeek(){
  const NS='http://www.w3.org/2000/svg',s=document.createElementNS(NS,'svg');
  s.setAttribute('viewBox','0 0 56 56');s.setAttribute('width','48');s.setAttribute('height','48');
  const add=(n,a)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);s.append(e);return e};
- add('circle',{cx:28,cy:28,r:26,fill:'#101014',stroke:'#3a3a44','stroke-width':1.5});
+ add('circle',{cx:28,cy:28,r:26,fill:'#0a0908',stroke:'#e4dcc8','stroke-width':1.5});
  for(let i=0;i<6;i++){
   const a=(-90+i*60)*Math.PI/180;
-  peekUI.holes.push(add('circle',{cx:28+Math.cos(a)*16,cy:28+Math.sin(a)*16,r:6.5,fill:'#0c0c0f',stroke:'#55555f','stroke-width':1.2}))
+  peekUI.holes.push(add('circle',{cx:28+Math.cos(a)*16,cy:28+Math.sin(a)*16,r:6.5,fill:'#0a0908',stroke:'#8a8372','stroke-width':1.2}))
  }
- peekUI.marker=add('path',{d:'M28 2 L24 8.5 L32 8.5Z',fill:'#e0a93e'});
+ peekUI.marker=add('path',{d:'M28 2 L24 8.5 L32 8.5Z',fill:'#d8a31a'});
  $('peek').append(s,el('span',null,'Last Inspect'))
 }
 function updatePeek(p){
  $('peek').classList.toggle('hide',!p);
  if(!p)return;
- p.slots.forEach((x,i)=>peekUI.holes[i].setAttribute('fill',x?'#e0a93e':'#0c0c0f'));
+ p.slots.forEach((x,i)=>peekUI.holes[i].setAttribute('fill',x?'#d8a31a':'#0a0908'));
  peekUI.ang+=((p.ptr-peekUI.idx+6)%6)*60;peekUI.idx=p.ptr;
  peekUI.marker.style.transform='rotate('+peekUI.ang+'deg)'
 }
@@ -130,13 +137,9 @@ function render(v){
 function renderHud(v,mine,over){
  const cur=v.players[v.turn];
  const tt=over?'Game over':mine?'Your turn':cur.away?'Waiting for '+cur.name+' to reconnect':'Waiting for '+cur.name;
- if($('turn').textContent!==tt){
-  $('turn').textContent=tt;
-  $('turn').classList.remove('bump');void $('turn').offsetWidth;$('turn').classList.add('bump')
- }
- if(over&&!celebrated){celebrated=true;confetti()}
+ $('turn').textContent=tt;
  $('deck').textContent='Draw pile '+v.deck;
- $('role').textContent=v.mode==='roles'?'You are a '+v.role+(v.mates.length?'. Fellow Fixers: '+v.mates.join(', '):'')+'.':'';
+ $('role').textContent=v.mode==='roles'?'Role: '+v.role+(v.mates.length?' with '+v.mates.join(', '):''):'';
  $('banner').textContent=over?v.winText:(v.players[v.me].alive?'':'You are out. Watch the table.');
  $('status').classList.toggle('wait',!mine);
  updatePeek(v.peek);
@@ -255,13 +258,33 @@ function fx(s){
 // Short spin-up shown when a new game is dealt
 function dealIntro(){
  if(calm)return;
- const d=$('deal'),svg=d.querySelector('svg');
+ const d=$('deal'),cv=$('dealcyl');
+ drawCylinder(cv,1);
  d.classList.remove('hide','out');
- svg.style.animation='none';void svg.getBoundingClientRect();svg.style.animation='';
- svg.querySelectorAll('.bul').forEach((b,i)=>b.classList.toggle('on',i===0));
+ cv.style.animation='none';void cv.getBoundingClientRect();cv.style.animation='';
  for(let k=0;k<6;k++)setTimeout(()=>sfx('click'),200+k*190);
  setTimeout(()=>d.classList.add('out'),1500);
  setTimeout(()=>d.classList.add('hide'),1950)
+}
+// Pixel-art cylinder for the lobby backdrop and the deal intro. n chambers are loaded.
+function drawCylinder(cv,n){
+ const S=128,c=cv.getContext('2d');
+ cv.width=S;cv.height=S;
+ const disc=(cx,cy,r,col,dither)=>{
+  c.fillStyle=col;
+  for(let y=Math.floor(cy-r);y<=cy+r;y++)for(let x=Math.floor(cx-r);x<=cx+r;x++){
+   const dx=x+.5-cx,dy=y+.5-cy;
+   if(dx*dx+dy*dy<=r*r&&(!dither||(x+y)%2===0))c.fillRect(x,y,1,1)
+  }
+ };
+ disc(64,64,62,'#6b5f45');disc(64,64,60,'#2b2620');disc(46,46,44,'#3a342a',true);
+ for(let k=0;k<6;k++){const a=(30+60*k)*Math.PI/180;disc(64+Math.cos(a)*62,64+Math.sin(a)*62,9,'#0a0908')}
+ for(let k=0;k<6;k++){
+  const a=(-90+60*k)*Math.PI/180,x=64+Math.cos(a)*38,y=64+Math.sin(a)*38;
+  disc(x,y,15,'#6b5f45');disc(x,y,13,'#050404');
+  if(k<n){disc(x,y,11,'#d8a31a');disc(x,y,8,'#a87a10');disc(x,y,3,'#4a3408')}
+ }
+ disc(64,64,14,'#6b5f45');disc(64,64,11,'#2b2620');disc(64,64,4,'#0a0908')
 }
 // Large preview of the hovered or selected card, shown at full art quality
 function showPreview(){
