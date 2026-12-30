@@ -160,6 +160,13 @@ dd{margin:0;color:var(--dim);font-size:23px}
  #log{height:84px}
  #preview{top:44%}
  #hints{top:250px}
+ body.crowd #hints{top:44%}
+ body.crowd #peek{top:calc(44% - 70px)}
+ body.crowd #labels{display:flex;flex-wrap:wrap;justify-content:center;align-content:flex-start;gap:6px;inset:auto;top:88px;left:8px;right:8px}
+ body.crowd .lbl{position:static!important;transform:none!important;left:auto!important;top:auto!important;width:calc(25% - 6px);box-sizing:border-box;padding:2px 4px}
+ body.crowd .lbl b{font-size:19px;overflow:hidden;text-overflow:ellipsis}
+ body.crowd .lbl b::before{width:7px;height:7px;margin-right:5px}
+ body.crowd .lbl small{font-size:15px;overflow:hidden;text-overflow:ellipsis}
  #peek{left:auto;right:12px;bottom:auto;top:62px}
  #hud nav button{padding:3px 8px;font-size:19px;white-space:nowrap}
  #status{max-width:60%}

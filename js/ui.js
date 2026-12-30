@@ -150,7 +150,7 @@ function renderLog(v){
  const box=$('log'),add=Math.min(v.logN-shownN,v.log.length);
  if(add<=0)return;
  const near=box.scrollHeight-box.scrollTop-box.clientHeight<60;
- v.log.slice(-add).forEach(t=>box.append(el('div',t.startsWith('BANG')?'bang':/^It is /.test(t)?'turn':null,t)));
+ v.log.slice(-add).forEach(t=>{box.append(el('div',t.startsWith('BANG')?'bang':/^It is /.test(t)?'turn':null,t));if(/Dealer/.test(t))DEALER.call(2600)});
  shownN=v.logN;
  while(box.children.length>80)box.firstChild.remove();
  if(near)box.scrollTop=box.scrollHeight
@@ -182,6 +182,11 @@ function pickTarget(v,i,voting){
 // Name tags are reused between renders so they never flash or lose hover
 function renderLabels(v,voting){
  const tgt=pick&&(pick.k==='shoot'||pick.k==='steal'),box=$('labels');
+ document.body.classList.toggle('crowd',v.players.length>5);
+ requestAnimationFrame(()=>{
+  const tight=document.body.classList.contains('crowd')&&matchMedia('(max-width:640px)').matches;
+  box.style.top=tight?Math.round($('hud').getBoundingClientRect().bottom+4)+'px':''
+ });
  lbls=[];
  labelEls.forEach((d,i)=>{if(d&&(i>=v.players.length||i===v.me)){d.remove();labelEls[i]=null}});
  v.players.forEach((p,i)=>{
@@ -193,6 +198,7 @@ function renderLabels(v,voting){
   const info=p.alive?(p.away?'reconnecting':p.n+(p.n===1?' card':' cards')):(p.role||'out');
   d.className='lbl'+(p.alive?'':' dead')+(i===v.turn&&v.winner===null?' turn':'')+(can?' pick':'');
   d.style.setProperty('--c',PCSS[i%PCSS.length]);
+  d.style.order=(i-v.me+v.players.length)%v.players.length;
   d.firstChild.textContent=p.name;
   d.lastChild.textContent=[info,p.imm?'immune':'',votes?votes+(votes===1?' vote':' votes'):''].filter(Boolean).join(', ');
   d.onclick=can?()=>pickTarget(v,i,voting):null;

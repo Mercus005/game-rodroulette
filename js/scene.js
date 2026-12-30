@@ -58,20 +58,30 @@ gunPh.add(mk(new THREE.CylinderGeometry(.75,.75,.9,6),mat(0x888890)));
 for(let i=0;i<6;i++){const a=i*Math.PI/3,h=mk(new THREE.CylinderGeometry(.14,.14,.06,8),mat(0x151518));h.position.set(Math.sin(a)*.5,.46,Math.cos(a)*.5);gunPh.add(h)}
 const pin=mk(new THREE.BoxGeometry(.18,.18,1.5),mat(0xc9a24b));pin.position.set(0,.45,1.1);S.add(pin);
 const armsGrp=new THREE.Group();cam.add(armsGrp);
-[-1,1].forEach(s=>{
- const a=mk(new THREE.BoxGeometry(.5,.35,2),mat(0x1a1014));
- a.position.set(s*1.5,-1.3,-1.9);a.rotation.set(.35,-s*.45,0);armsGrp.add(a);
- const h=mk(new THREE.BoxGeometry(.38,.2,.4),mat(0xb08a6c));
- h.position.set(s*.85,-1.05,-2.3);h.rotation.y=-s*.3;armsGrp.add(h)
+const gloveMat=new THREE.MeshBasicMaterial({color:0xc9bf9f}),sleeveMat=new THREE.MeshBasicMaterial({color:0x2a1a20});
+const sleeveGeo=new THREE.BoxGeometry(.3,.22,1);sleeveGeo.translate(0,0,.5);
+const disc=(r,d,m)=>{const g=new THREE.CylinderGeometry(r,r,d,20);g.rotateX(Math.PI/2);return mk(g,m)};
+const handRig=[-1,1].map(s=>{
+ const g=new THREE.Group(),palm=disc(.13,.06,gloveMat),thumb=disc(.06,.05,gloveMat);
+ palm.position.set(s*.08,.02,-.1);thumb.position.set(-s*.03,.08,.14);
+ g.add(palm,thumb);g.rotation.set(-.3,0,0);g.position.set(s*.8,-1.1,-2.2);
+ const sleeve=mk(sleeveGeo,sleeveMat);armsGrp.add(g,sleeve);
+ return{s,g,sleeve,thumb,to:new THREE.Vector3()}
 });
-const dealerPh=new THREE.Group();
-const dk=mat(0x0a0608);
-const d1=mk(new THREE.CylinderGeometry(.7,1,2.6,8),dk);d1.position.y=1.3;
-const d2=mk(new THREE.SphereGeometry(.45,8,6),mat(0xb8b0a0));d2.position.y=3;
-const d3=mk(new THREE.CylinderGeometry(.5,.5,.5,8),dk);d3.position.y=3.6;
-dealerPh.add(d1,d2,d3);dealerPh.position.set(-3.8,0,-8.6);dealerPh.rotation.y=.45;S.add(dealerPh);
+const hrZ=new THREE.Vector3(0,0,1),hrA=new THREE.Vector3(),hrD=new THREE.Vector3();
+function layoutHands(now,n,hh,sp){
+ const hz=1.6*Math.tan(cam.fov*Math.PI/360);
+ handRig.forEach((H,k)=>{
+  const idx=k?Math.max(n-1,0):0,o=n?idx-(n-1)/2:0;
+  H.to.set((n?o*sp:H.s*.4)+H.s*(CARD_W/2-.06),-hh*.64-(n?Math.abs(o)*.015:0)-CARD_H*.5+.02+Math.sin(now/700+idx)*.006,-2.2);
+  H.g.position.lerp(H.to,.25);H.thumb.visible=n>1;
+  hrA.set(H.g.position.x+H.s*.5,-hz*1.5,-1.6);
+  hrD.set(H.g.position.x,H.g.position.y-.12,H.g.position.z-.1).sub(hrA);
+  const len=hrD.length();
+  H.sleeve.position.copy(hrA);H.sleeve.scale.set(1,1,len);H.sleeve.quaternion.setFromUnitVectors(hrZ,hrD.divideScalar(len))
+ })
+}
 slot(ASSETS.hands,cam,()=>{armsGrp.visible=false});
-slot(ASSETS.dealer,S,()=>{dealerPh.visible=false});
 let gunSpin=null,playerModel=null;
 slot(ASSETS.revolver,gun,o=>{gunPh.visible=false;S.remove(pin);if(ASSETS.revolver.spinNode)gunSpin=o.getObjectByName(ASSETS.revolver.spinNode)||null});
 slot(ASSETS.player,S,o=>{S.remove(o);playerModel=o});
@@ -83,6 +93,7 @@ const backGeo=new THREE.BoxGeometry(.34,.02,.48),backMats=[edge,edge,faceMat('ba
 const PILES={up:{p:new THREE.Vector3(-2.3,.05,-.7),list:[]},down:{p:new THREE.Vector3(2.3,.05,-.7),list:[]}};
 
 function flight(by,id,v){
+ DEALER.cue('deal',600,by);
  const n=v.players.length,a=(by-v.me)/n*Math.PI*2,mine=by===v.me;
  const g=makeCard(id,true),m=g.m;
  g.scale.setScalar(1.7);
@@ -119,11 +130,13 @@ function layoutHand(now){
   if(up&&ptr.on){tmpV.setFromMatrixPosition(m.matrixWorld).project(cam);ay=Math.max(-.4,Math.min(.4,(ptr.x-tmpV.x)*1.2));ax=Math.max(-.3,Math.min(.3,(tmpV.y-ptr.y)*.8))}
   m.rotation.z+=(rz-m.rotation.z)*.25;m.rotation.x+=(rx+ax-m.rotation.x)*.25;m.rotation.y+=(ay-m.rotation.y)*.2;m.scale.setScalar(m.scale.x+(1+up*.45-m.scale.x)*.25)
  })
+ layoutHands(now,n,hh,sp)
 }
 function shotAnim(s,v){
  const n=v.players.length,a=(s.who-v.me)/n*Math.PI*2;
  const to=s.who===v.me?new THREE.Vector3(0,1.9,5.7):new THREE.Vector3(-Math.sin(a)*3.4,1,Math.cos(a)*3.4);
  ganim={t0:performance.now(),to,hit:s.hit,saved:s.saved,who:s.who,done:false}
+ DEALER.call(3200,s.who)
 }
 
 let selected=-1,hovered=-1,handKey='',hand3=[],tweens=[],figs=[],shakeT=0,kick=-1e9,spin=0,rw=0,rh=0,ganim=null;
@@ -182,10 +195,10 @@ function sceneFrame(now){
   else{
    const e=x=>x*x*(3-2*x),k=u<.3?e(u/.3):u<.6?1:1-e((u-.6)/.4);
    gun.position.lerpVectors(HOME,ganim.to,k);gun.rotation.x=-.6*k;pin.visible=false;
-   if(!ganim.done&&u>.45){ganim.done=true;fx(ganim)}
+   if(!ganim.done&&u>.45){ganim.done=true;fx(ganim);DEALER.cue(ganim.hit&&!ganim.saved?'x':'ok',1700,ganim.who,ganim.saved)}
   }
  }else gun.position.z=Math.max(0,1-(now-kick)/220)*.18;
- stepTweens(now);layoutHand(now);
+ stepTweens(now);layoutHand(now);DEALER.frame(now);
  lamp.intensity=1.35+Math.sin(now/310)*.06+Math.random()*.04;
  const sh=Math.max(0,(shakeT-now)/450);
  const tall=cam.aspect<1;
